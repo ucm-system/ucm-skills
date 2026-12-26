@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 228" role="img" aria-labelledby="title">
+  <title id="title">UCM Skills</title>
+  <style>
+    .paper { fill: #eef8f7 }
+    .ink { fill: #0e3044 }
+    .accent { fill: #007c73 }
+    .wire { stroke: #67afbf }
+    @media (prefers-color-scheme: dark) {
+      .paper { fill: #102535 }
+      .ink { fill: #edfafb }
+      .accent { fill: #54e0c3 }
+      .wire { stroke: #32758a }
+    }
+  </style>
+  <defs>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r="1.2" fill="#428ea0" opacity=".32"/>
+    </pattern>
+    <linearGradient id="jade" x2="1" y2=".8">
+      <stop stop-color="#8df4d6"/><stop offset="1" stop-color="#0bc5ac"/>
+    </linearGradient>
+    <g id="tile" stroke="#103b50" stroke-width="3" stroke-linejoin="round">
+      <path d="M-99 0v14q0 5 8 9l80 39q11 5 22 0l80-39q8-4 8-9V0Z" fill="#174b68"/>
+      <path d="M-91-8l80-39q11-5 22 0l80 39q16 8 0 16L11 47q-11 5-22 0L-91 8q-16-8 0-16Z"/>
+      <path d="M-76 22l7 3.5m5 2.5 7 3.5" stroke="#bdf9eb" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <rect class="paper" width="1000" height="228" rx="20"/>
+  <rect width="1000" height="228" rx="20" fill="url(#grid)"/>
+  <g class="wire" fill="none" stroke-width="2.5">
+    <path d="M679 103l-96-48h-64m154 73h-80l-48 24h-48m227 9-62 31h-68M838 84l97-48h40m-134 86h88l43-22m-142 51 79 40h48"/>
+    <g fill="#22b7ac" stroke="none">
+      <circle cx="519" cy="55" r="6"/><circle cx="497" cy="152" r="6"/><circle cx="594" cy="192" r="6"/>
+      <circle cx="975" cy="36" r="6"/><circle cx="972" cy="100" r="6"/><circle cx="957" cy="191" r="6"/>
+    </g>
+  </g>
+  <g transform="translate(754 70)">
+    <use href="#tile" y="72" fill="#569ce2"/>
+    <use href="#tile" y="36" fill="#f7fdff"/>
+    <use href="#tile" fill="url(#jade)"/>
+    <path d="M-35-10l-20 10 20 10m70-20L55 0 35 10M12-17l-24 34" stroke="#103b50" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+  </g>
+  <text x="51" y="145" class="ink" font-family="Inter, Helvetica Neue, Arial, sans-serif" font-size="81" font-weight="750" letter-spacing="-4">UCM<tspan class="accent" dx="26">Skills</tspan></text>
+</svg>
