@@ -7,8 +7,6 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
-UCM = "modelengine-group/unified-cache-management"
-SKIP_AUTHORS = {"mag1c-h", "ygwpz"}
 API_ERRORS = (OSError, RuntimeError, subprocess.TimeoutExpired, KeyError, ValueError)
 
 
@@ -104,17 +102,14 @@ def emit(row):
     print(json.dumps(row, ensure_ascii=False), flush=True)
 
 
-def scan(repo, numbers, start):
+def scan(repo, numbers, start, excluded_authors=()):
     viewer = github("user")
     if not viewer.get("login") or not viewer.get("id"):
         raise RuntimeError("Cannot identify the authenticated GitHub user")
-    # Explicit PRs bypass the batch time window and author exclusions.
+    # Limit exclusions to this invocation. An explicit PR never inherits a batch filter.
     pulls = dict.fromkeys(numbers) if numbers else recent_pulls(repo, start)
-    skipped = [
-        n
-        for n, login in pulls.items()
-        if repo.lower() == UCM and login and login.lower() in SKIP_AUTHORS
-    ]
+    excluded = {login.lower() for login in excluded_authors}
+    skipped = [n for n, login in pulls.items() if login and login.lower() in excluded]
     emit(
         {
             "repo": repo,
@@ -130,7 +125,7 @@ def scan(repo, numbers, start):
         if number in skipped:
             continue
         try:
-            if not numbers and not author:
+            if not numbers and excluded and not author:
                 raise RuntimeError("Missing PR author in the batch listing")
             emit(context(repo, number, viewer["id"]))
         except API_ERRORS as exc:
@@ -148,15 +143,32 @@ def main():
     parser.add_argument(
         "--at", type=parse_time, help="Batch start time, e.g. 2026-12-25T04:00:00Z"
     )
+    parser.add_argument(
+        "--exclude-author",
+        action="append",
+        default=[],
+        metavar="LOGIN",
+        help="Skip a PR author before reading discussions (batch only, repeatable)",
+    )
     args = parser.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9-]+/(?!\.{1,2}$)[a-zA-Z0-9_.-]+", args.repo):
         parser.error("Expected OWNER/REPO")
     if any(n < 1 for n in args.numbers):
         parser.error("PR numbers must be positive")
-    if args.at and args.numbers:
-        parser.error("--at only applies to batch scans")
+    if args.numbers and (args.at or args.exclude_author):
+        parser.error("--at and --exclude-author only apply to batch scans")
+    if any(
+        not login or login.startswith("@") or any(c.isspace() for c in login)
+        for login in args.exclude_author
+    ):
+        parser.error("Use one GitHub login per --exclude-author, without @")
     try:
-        return scan(args.repo, args.numbers, args.at or datetime.now(timezone.utc))
+        return scan(
+            args.repo,
+            args.numbers,
+            args.at or datetime.now(timezone.utc),
+            args.exclude_author,
+        )
     except API_ERRORS as exc:
         sys.exit(f"Cannot collect PR context: {exc}")
 

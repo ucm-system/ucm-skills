@@ -14,7 +14,7 @@ sys.path.insert(
 )
 import pr_context as pr
 
-REPO = "ModelEngine-Group/unified-cache-management"
+REPO = "example/cache"
 START = pr.parse_time("2026-12-25T12:00:00+08:00")
 VIEWER = {"login": "reviewer", "id": 11}
 
@@ -38,18 +38,18 @@ def detail(n, author="dev"):
 
 
 class ReviewContextTest(unittest.TestCase):
-    def collect(self, repo, numbers):
+    def collect(self, repo, numbers, excluded_authors=()):
         output = io.StringIO()
         with redirect_stdout(output):
-            code = pr.scan(repo, numbers, START)
+            code = pr.scan(repo, numbers, START, excluded_authors)
         return code, [json.loads(line) for line in output.getvalue().splitlines()]
 
     def test_two_pages_inclusive_window_and_author_filter_before_history(self):
-        first = [listed(105, "dev", "2026-12-25T04:00:01Z"), listed(104, "MaG1C-H")]
+        first = [listed(105, "dev", "2026-12-25T04:00:01Z"), listed(104, "BuILd-Bot")]
         first.extend(listed(n, "dev") for n in range(103, 5, -1))
         second = [
             listed(6, "dev"),  # repeated while paging
-            listed(5, "YGWPZ"),
+            listed(5, "TEST-BOT"),
             listed(4, "dev"),
             listed(3, "dev"),
             listed(2, "dev", "2026-12-11T04:00:00Z"),
@@ -59,7 +59,7 @@ class ReviewContextTest(unittest.TestCase):
             patch.object(pr, "github", side_effect=[VIEWER, first, second]),
             patch.object(pr, "context", side_effect=lambda repo, n, uid: {"number": n}),
         ):
-            code, rows = self.collect(REPO, [])
+            code, rows = self.collect(REPO, [], ["build-bot", "test-bot"])
         self.assertEqual(code, 0)
         self.assertEqual(rows[0]["total"], 103)
         self.assertEqual(rows[0]["author_skips"], [104, 5])
@@ -67,19 +67,60 @@ class ReviewContextTest(unittest.TestCase):
             [row["number"] for row in rows[1:]], [*range(103, 5, -1), 4, 3, 2]
         )
 
-    def test_explicit_pr_and_other_repos_do_not_inherit_batch_exclusions(self):
+    def test_no_author_is_excluded_by_default(self):
         with patch.object(
-            pr, "github", side_effect=[VIEWER, detail(9, "ygwpz"), [], [], []]
+            pr, "github", side_effect=[VIEWER, detail(9, "test-bot"), [], [], []]
         ):
             code, rows = self.collect(REPO, [9, 9])
-        self.assertEqual((code, len(rows), rows[1]["author"]), (0, 2, "ygwpz"))
+        self.assertEqual((code, len(rows), rows[1]["author"]), (0, 2, "test-bot"))
         with patch.object(
             pr,
             "github",
-            side_effect=[VIEWER, [listed(9, "ygwpz")], detail(9, "ygwpz"), [], [], []],
+            side_effect=[
+                VIEWER,
+                [listed(9, "test-bot")],
+                detail(9, "test-bot"),
+                [],
+                [],
+                [],
+            ],
         ):
-            code, rows = self.collect("other/unified-cache-management", [])
+            code, rows = self.collect(REPO, [])
         self.assertEqual((code, rows[0]["author_skips"], rows[1]["number"]), (0, [], 9))
+
+    def test_cli_exclusions_are_repeatable_and_batch_only(self):
+        args = [
+            "pr_context.py",
+            REPO,
+            "--exclude-author",
+            "test-bot",
+            "--exclude-author",
+            "build-bot",
+        ]
+        with (
+            patch.object(sys, "argv", args),
+            patch.object(pr, "scan", return_value=0) as scan,
+        ):
+            self.assertEqual(pr.main(), 0)
+            self.assertEqual(scan.call_args.args[-1], ["test-bot", "build-bot"])
+        with (
+            patch.object(sys, "argv", [*args, "4"]),
+            patch.object(sys, "stderr", io.StringIO()),
+            patch.object(pr, "github") as api,
+        ):
+            with self.assertRaises(SystemExit) as exc:
+                pr.main()
+            self.assertEqual(exc.exception.code, 2)
+            api.assert_not_called()
+
+    def test_unknown_batch_author_does_not_bypass_requested_filter(self):
+        replies = [VIEWER, [listed(2, None), listed(1, "Dev")]]
+        with patch.object(pr, "github", side_effect=replies):
+            code, (header, failed) = self.collect(REPO, [], ["dev"])
+        self.assertEqual(header["author_skips"], [1])
+        self.assertEqual(failed["number"], 2)
+        self.assertIn("error", failed)
+        self.assertNotEqual(code, 0)
 
     def test_read_only_and_preserves_review_links_across_pages(self):
         old = {"id": 12, "user": {"id": 11, "login": "oldname"}, "commit_id": "old"}
