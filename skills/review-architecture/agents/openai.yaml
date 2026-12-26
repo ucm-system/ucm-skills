@@ -1,13 +1,13 @@
 interface:
-  display_name: 架构级代码检视
-  short_description: "检查 GitHub PR 的已有讨论和代码证据，也支持本地变更与架构评审"
-  default_prompt: "使用 $review-architecture 检查当前仓库最近两周创建的开放 PR，把值得讨论的问题写成中文草稿。"
-  icon_small: assets/icon.svg
-  icon_large: assets/icon.svg
+  display_name: "架构级代码检视"
+  short_description: "核对 GitHub PR 的历史讨论与代码证据，也支持本地变更和架构评审"
+  default_prompt: "使用 $review-architecture 检查当前仓库最近 14 天创建的开放 PR，把值得讨论的问题写成中文草稿。"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
 policy:
   products:
-  - chatgpt
-  - codex
-  - api
-  - atlas
+    - "chatgpt"
+    - "codex"
+    - "api"
+    - "atlas"
   allow_implicit_invocation: true
